@@ -27,22 +27,41 @@ export class FirebaseAdminService implements OnModuleInit {
   }
 
   private initializeFirebase(): App {
-    // Priority 1: Service account JSON file (for local dev / staging)
-    const credentialsPath = path.join(
-      process.cwd(),
-      'whatsclone-5c6d0-firebase-adminsdk-fbsvc-74c7139076.json',
-    );
+    const projectId = this.configService.get<string>('FIREBASE_PROJECT_ID');
+    const configuredCredentialsPath = this.configService
+      .get<string>('FIREBASE_SERVICE_ACCOUNT_PATH')
+      ?.trim();
+    const credentialsPath = configuredCredentialsPath
+      ? path.resolve(process.cwd(), configuredCredentialsPath)
+      : path.join(
+          process.cwd(),
+          'whatsclone-5c6d0-firebase-adminsdk-fbsvc-74c7139076.json',
+        );
 
+    // Prefer a local service account file when one is configured or present.
     if (fs.existsSync(credentialsPath)) {
       try {
         const credentialsFile = fs.readFileSync(credentialsPath, 'utf8');
         const credentials = JSON.parse(
           credentialsFile,
         ) as ServiceAccountJson;
+        const credentialProjectId = projectId ?? credentials.project_id;
+
+        if (
+          !credentialProjectId ||
+          !credentials.private_key ||
+          !credentials.client_email
+        ) {
+          throw new Error(
+            'Service account JSON must include project_id, private_key, and client_email',
+          );
+        }
+
         this.logger.log('Firebase initialized from service account JSON file');
         return initializeApp({
+          projectId: credentialProjectId,
           credential: cert({
-            projectId: credentials.project_id,
+            projectId: credentialProjectId,
             privateKey: credentials.private_key,
             clientEmail: credentials.client_email,
           }),
@@ -53,11 +72,17 @@ export class FirebaseAdminService implements OnModuleInit {
         this.logger.error(
           `Failed to load Firebase credentials from file: ${message}`,
         );
+        throw error;
       }
     }
 
-    // Priority 2: Environment variables (production / secure deployment)
-    const projectId = this.configService.get<string>('FIREBASE_PROJECT_ID');
+    if (configuredCredentialsPath) {
+      throw new Error(
+        `Firebase service account file not found: ${credentialsPath}`,
+      );
+    }
+
+    // Use environment variables for deployments that store individual fields.
     const privateKey = this.configService
       .get<string>('FIREBASE_PRIVATE_KEY')
       ?.replace(/\\n/g, '\n');
@@ -66,6 +91,7 @@ export class FirebaseAdminService implements OnModuleInit {
     if (projectId && privateKey && clientEmail) {
       this.logger.log('Firebase initialized from environment variables');
       return initializeApp({
+        projectId,
         credential: cert({
           projectId,
           privateKey,
@@ -74,9 +100,16 @@ export class FirebaseAdminService implements OnModuleInit {
       });
     }
 
-    // Priority 3: Application Default Credentials (GCP environment)
+    if (privateKey || clientEmail) {
+      throw new Error(
+        'FIREBASE_PROJECT_ID, FIREBASE_CLIENT_EMAIL, and FIREBASE_PRIVATE_KEY must be configured together',
+      );
+    }
+
+    // Application Default Credentials work on GCP and local gcloud setups.
     this.logger.log('Firebase initialized with Application Default Credentials');
     return initializeApp({
+      projectId,
       credential: applicationDefault(),
     });
   }
