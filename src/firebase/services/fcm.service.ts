@@ -85,7 +85,6 @@ export class FcmService {
         payload: {
           aps: {
             badge: 1,
-            'content-available': 1,
             sound: 'default',
             alert: {
               title: notification.title,
@@ -148,7 +147,6 @@ export class FcmService {
         payload: {
           aps: {
             badge: 1,
-            'content-available': 1,
             sound: 'default',
             alert: {
               title: notification.title,
@@ -225,7 +223,7 @@ export class FcmService {
         payload: {
           aps: {
             badge: 1,
-            'content-available': 1,
+            sound: 'default',
             alert: {
               title: notification.title,
               body: notification.body,
