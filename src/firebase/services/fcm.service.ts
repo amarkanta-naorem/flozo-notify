@@ -95,7 +95,7 @@ export class FcmService {
         },
         headers: {
           'apns-priority': '10',
-          'apns-push-type': 'background',
+          'apns-push-type': 'alert',
         },
       },
     };
@@ -158,7 +158,7 @@ export class FcmService {
         },
         headers: {
           'apns-priority': '10',
-          'apns-push-type': 'background',
+          'apns-push-type': 'alert',
         },
       },
     };
@@ -234,7 +234,7 @@ export class FcmService {
         },
         headers: {
           'apns-priority': '10',
-          'apns-push-type': 'background',
+          'apns-push-type': 'alert',
         },
       },
     };
